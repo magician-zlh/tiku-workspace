@@ -882,19 +882,6 @@ function AppShell({ user, onLogout }: { user: User; onLogout: () => Promise<void
             </div>
           ))}
         </nav>
-        {window.tikuDesktop ? (
-          <button
-            type="button"
-            className={`sidebar-update ${checkingUpdate ? 'busy' : ''}`.trim()}
-            onClick={() => void checkDesktopUpdate()}
-            disabled={checkingUpdate}
-            title="检查桌面端更新"
-            aria-label="检查更新"
-          >
-            <Icon name="refresh" className="sm" />
-            <span>{checkingUpdate ? '检查中…' : '检查更新'}</span>
-          </button>
-        ) : null}
         <div className="side-goal">
           <div className="side-goal-head">
             <span>今日安排</span>
@@ -926,6 +913,19 @@ function AppShell({ user, onLogout }: { user: User; onLogout: () => Promise<void
             </button>
             <span className="role-dot" data-role={user.role} />
             <span>{user.displayName}</span>
+            {window.tikuDesktop ? (
+              <button
+                type="button"
+                className={`ghost small topbar-update ${checkingUpdate ? 'busy' : ''}`.trim()}
+                onClick={() => void checkDesktopUpdate()}
+                disabled={checkingUpdate}
+                title="检查桌面端更新"
+                aria-label="检查更新"
+              >
+                <Icon name="refresh" className="sm" />
+                <span>{checkingUpdate ? '检查中…' : '检查更新'}</span>
+              </button>
+            ) : null}
             <button className="ghost small" onClick={() => void onLogout()}>
               <Icon name="logout" className="sm" />
               退出
