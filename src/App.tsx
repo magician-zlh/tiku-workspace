@@ -394,6 +394,7 @@ function AppShell({ user, onLogout }: { user: User; onLogout: () => Promise<void
   const [systemPrefersDark, setSystemPrefersDark] = useState(
     () => window.matchMedia('(prefers-color-scheme: dark)').matches,
   );
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   useEffect(() => {
     void refreshAll();
@@ -802,6 +803,18 @@ function AppShell({ user, onLogout }: { user: User; onLogout: () => Promise<void
     void saveSettings({ theme: activeTheme === 'dark' ? 'light' : 'dark' }).catch(() => undefined);
   }
 
+  async function checkDesktopUpdate() {
+    if (!window.tikuDesktop || checkingUpdate) return;
+    setCheckingUpdate(true);
+    try {
+      await window.tikuDesktop.checkForUpdates();
+    } catch (nextError) {
+      setError(nextError instanceof Error ? nextError.message : '检查更新失败');
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }
+
   return (
     <div className={`app-shell ${settings.sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <aside className="sidebar">
@@ -869,6 +882,19 @@ function AppShell({ user, onLogout }: { user: User; onLogout: () => Promise<void
             </div>
           ))}
         </nav>
+        {window.tikuDesktop ? (
+          <button
+            type="button"
+            className={`sidebar-update ${checkingUpdate ? 'busy' : ''}`.trim()}
+            onClick={() => void checkDesktopUpdate()}
+            disabled={checkingUpdate}
+            title="检查桌面端更新"
+            aria-label="检查更新"
+          >
+            <Icon name="refresh" className="sm" />
+            <span>{checkingUpdate ? '检查中…' : '检查更新'}</span>
+          </button>
+        ) : null}
         <div className="side-goal">
           <div className="side-goal-head">
             <span>今日安排</span>

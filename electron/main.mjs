@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, dialog, shell } from 'electron';
+import { app, BrowserWindow, Menu, dialog, shell, ipcMain } from 'electron';
 import updater from 'electron-updater';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -179,6 +179,21 @@ async function checkForUpdates(manual = false) {
   }
 }
 
+function isMainRenderer(event) {
+  return Boolean(mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents);
+}
+
+ipcMain.handle('app:version', (event) => {
+  if (!isMainRenderer(event)) throw new Error('无效的调用来源');
+  return app.getVersion();
+});
+
+ipcMain.handle('app:check-for-updates', async (event) => {
+  if (!isMainRenderer(event)) throw new Error('无效的调用来源');
+  await checkForUpdates(true);
+  return { ok: true, version: app.getVersion() };
+});
+
 async function createWindow() {
   const dataDir = path.join(app.getPath('userData'), 'data');
   const staticDir = path.join(__dirname, '..', 'dist');
@@ -193,6 +208,7 @@ async function createWindow() {
     backgroundColor: '#f2ecdf',
     show: false,
     webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
