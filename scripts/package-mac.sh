@@ -2,29 +2,26 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+PUBLISH="${PUBLISH:-never}"
 VERSION="$(node -p "require('./package.json').version")"
-APP="release/mac-arm64/通用刷题.app"
-STAGE="release/dmg-stage"
-DMG="release/通用刷题-${VERSION}-arm64.dmg"
-ZIP="release/通用刷题-${VERSION}-arm64.zip"
 
 npm run build
-CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac --dir --config.electronDist=node_modules/electron/dist
 
-if [ ! -d "$APP" ]; then
-  echo "未找到打包后的应用：$APP" >&2
-  exit 1
+if [ "$PUBLISH" = "always" ] && [ -z "${GH_TOKEN:-}" ]; then
+  GH_BIN="$(command -v gh || true)"
+  if [ -z "$GH_BIN" ] && [ -x "$HOME/.local/bin/gh" ]; then
+    GH_BIN="$HOME/.local/bin/gh"
+  fi
+  if [ -z "$GH_BIN" ]; then
+    echo "发布需要 GH_TOKEN 或已登录的 GitHub CLI（gh）" >&2
+    exit 1
+  fi
+  GH_TOKEN="$("$GH_BIN" auth token)"
+  export GH_TOKEN
 fi
 
-rm -rf "$STAGE"
-mkdir -p "$STAGE"
-ditto "$APP" "$STAGE/通用刷题.app"
-ln -s /Applications "$STAGE/Applications"
+CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac --arm64 --publish "$PUBLISH" --config.electronDist=node_modules/electron/dist
 
-rm -f "$DMG" "$ZIP"
-hdiutil create -volname "通用刷题" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
-ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
-rm -rf "$STAGE"
-
-echo "DMG: $DMG"
-echo "ZIP: $ZIP"
+echo "macOS DMG:   release/TikuWorkspace-${VERSION}-macOS-arm64.dmg"
+echo "macOS ZIP:   release/TikuWorkspace-${VERSION}-macOS-arm64.zip"
+echo "更新元数据: release/latest-mac.yml"

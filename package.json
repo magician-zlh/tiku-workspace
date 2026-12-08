@@ -19,10 +19,13 @@
     "build": "vite build",
     "start:web": "NODE_ENV=production node server/index.mjs",
     "dev:electron": "npm run build && electron .",
-    "build:mac": "bash scripts/package-mac.sh",
+    "build:mac": "PUBLISH=never bash scripts/package-mac.sh",
     "build:app": "npm run build && electron-builder --mac --dir",
-    "build:win": "bash scripts/package-win.sh",
-    "build:win:app": "npm run build && electron-builder --win --x64"
+    "build:win": "PUBLISH=never bash scripts/package-win.sh",
+    "build:win:app": "npm run build && electron-builder --win --x64",
+    "release:mac": "PUBLISH=always bash scripts/package-mac.sh",
+    "release:win": "PUBLISH=always bash scripts/package-win.sh",
+    "release": "npm run release:mac && npm run release:win"
   },
   "build": {
     "appId": "com.local.tongyongtiku",
@@ -30,6 +33,14 @@
     "directories": {
       "output": "release"
     },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "magician-zlh",
+        "repo": "tiku-workspace",
+        "releaseType": "release"
+      }
+    ],
     "files": [
       "dist/**/*",
       "server/**/*",
@@ -42,9 +53,11 @@
       "icon": "build/icon.icns",
       "category": "public.app-category.education",
       "target": [
-        "dmg"
+        "dmg",
+        "zip"
       ],
-      "identity": null
+      "identity": null,
+      "artifactName": "TikuWorkspace-${version}-macOS-${arch}.${ext}"
     },
     "win": {
       "icon": "build/icon.ico",
@@ -63,7 +76,7 @@
         }
       ],
       "signExecutable": false,
-      "artifactName": "${productName}-${version}-win-${arch}.${ext}"
+      "artifactName": "TikuWorkspace-${version}-Windows-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -82,6 +95,7 @@
     "@fastify/cookie": "^11.1.5",
     "@fastify/multipart": "^10.1.9",
     "@fastify/static": "^11.0.0",
+    "electron-updater": "^6.8.11",
     "exceljs": "^4.4.0",
     "fastify": "^5.12.8",
     "jszip": "^3.10.2",

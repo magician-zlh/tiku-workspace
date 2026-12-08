@@ -62,17 +62,38 @@ npm run dev:electron
 
 桌面版使用 Electron 的 `userData/data` 作为数据目录，并通过随机本地端口启动 Fastify 服务。
 
+## 桌面端自动更新
+
+- 启动后自动检查 GitHub Releases；发现新版本会先提示，确认后下载。
+- 菜单“帮助 → 检查更新…”可手动检查。
+- 下载完成后提示重启安装。
+- 从 **v0.1.0** 开始包含更新组件。此前安装的旧版本需要手动安装一次该版本，之后的新版本才能自动更新。
+- Windows 自动更新可直接使用；macOS 当前安装包未签名，自动安装为实验性功能，失败时请从 Releases 手动下载。
+
 ## 构建安装包
 
 ```bash
-# macOS DMG + ZIP
+# 本地构建：macOS DMG + ZIP
 npm run build:mac
 
-# Windows NSIS 安装包 + ZIP
+# 本地构建：Windows NSIS 安装包 + ZIP
 npm run build:win
 ```
 
-构建产物输出到 `release/`。安装包也可以通过本仓库的 GitHub Releases 页面获取。
+构建产物、`latest.yml` 和 `latest-mac.yml` 输出到 `release/`。
+
+自动发布到 GitHub Releases：
+
+```bash
+# 需要已登录的 GitHub CLI，或设置 GH_TOKEN
+npm run release:mac
+npm run release:win
+
+# 或者依次发布两个平台
+npm run release
+```
+
+发布前请先提升 `package.json` 的 `version`，否则更新组件不会认为有新版本。安装包和更新元数据会发布到本仓库的 GitHub Releases。
 
 ## 数据目录与备份
 

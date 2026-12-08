@@ -1,11 +1,17 @@
-import { app, BrowserWindow, Menu, shell } from 'electron';
+import { app, BrowserWindow, Menu, dialog, shell } from 'electron';
+import updater from 'electron-updater';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer } from '../server/index.mjs';
 
+const { autoUpdater } = updater;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const RELEASES_URL = 'https://github.com/magician-zlh/tiku-workspace/releases/latest';
 let server = null;
 let mainWindow = null;
+let checkingForUpdates = false;
+let manualUpdateCheck = false;
+let downloadingUpdate = false;
 
 const hasLock = app.requestSingleInstanceLock();
 if (!hasLock) {
@@ -17,6 +23,161 @@ app.on('second-instance', () => {
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.focus();
 });
+
+function cleanReleaseNotes(value) {
+  return String(value || '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\r/g, '')
+    .trim()
+    .slice(0, 1400);
+}
+
+async function showMessageBox(options) {
+  const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+  return parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options);
+}
+
+async function showManualUpdate(message, detail = '') {
+  const result = await showMessageBox({
+    type: 'warning',
+    title: '自动更新暂不可用',
+    message,
+    detail: detail || '请前往 GitHub Releases 下载并安装最新版本。',
+    buttons: ['打开下载页面', '稍后'],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true,
+  });
+  if (result.response === 0) void shell.openExternal(RELEASES_URL);
+}
+
+function setupAutoUpdater() {
+  if (setupAutoUpdater.done) return;
+  setupAutoUpdater.done = true;
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = false;
+  autoUpdater.allowPrerelease = false;
+  autoUpdater.logger = console;
+
+  autoUpdater.on('update-available', async (info) => {
+    manualUpdateCheck = false;
+    const notes = cleanReleaseNotes(info.releaseNotes);
+    const result = await showMessageBox({
+      type: 'info',
+      title: '发现新版本',
+      message: `发现新版本 ${info.version}`,
+      detail: [notes, '是否现在下载更新？'].filter(Boolean).join('\n\n'),
+      buttons: ['下载更新', '稍后'],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+    });
+    if (result.response !== 0) return;
+    downloadingUpdate = true;
+    try {
+      await autoUpdater.downloadUpdate();
+    } catch (error) {
+      downloadingUpdate = false;
+      console.error('[updater] download failed', error);
+      await showManualUpdate('更新下载失败', String(error?.message || error));
+    }
+  });
+
+  autoUpdater.on('download-progress', (progress) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.setProgressBar(Math.max(0, Math.min(1, progress.percent / 100)));
+    }
+  });
+
+  autoUpdater.on('update-downloaded', async (info) => {
+    downloadingUpdate = false;
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
+    const macNote =
+      process.platform === 'darwin'
+        ? '当前 macOS 安装包未签名，自动安装可能受限；若安装失败，请从 Releases 手动下载。'
+        : '';
+    const result = await showMessageBox({
+      type: 'info',
+      title: '更新已下载',
+      message: `新版本 ${info.version} 已下载`,
+      detail: ['是否现在重启应用完成安装？', macNote].filter(Boolean).join('\n\n'),
+      buttons: ['重启并安装', '稍后'],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+    });
+    if (result.response === 0) autoUpdater.quitAndInstall();
+  });
+
+  autoUpdater.on('update-not-available', async () => {
+    const shouldNotify = manualUpdateCheck;
+    manualUpdateCheck = false;
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
+    if (!shouldNotify) return;
+    await showMessageBox({
+      type: 'info',
+      title: '检查更新',
+      message: `当前已是最新版本（${app.getVersion()}）`,
+      buttons: ['知道了'],
+      noLink: true,
+    });
+  });
+
+  autoUpdater.on('error', async (error) => {
+    console.error('[updater] error', error);
+    const shouldNotify = manualUpdateCheck || downloadingUpdate;
+    manualUpdateCheck = false;
+    downloadingUpdate = false;
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
+    if (!shouldNotify) return;
+    const detail =
+      process.platform === 'darwin'
+        ? 'macOS 自动更新需要已签名的安装包。当前版本可能无法自动安装，请手动下载最新版。'
+        : String(error?.message || error);
+    await showManualUpdate('自动更新未完成', detail);
+  });
+}
+
+async function checkForUpdates(manual = false) {
+  if (!app.isPackaged) {
+    if (manual) {
+      await showMessageBox({
+        type: 'info',
+        title: '检查更新',
+        message: '开发模式下不支持自动更新',
+        detail: '请使用打包后的正式版测试更新功能。',
+        buttons: ['知道了'],
+        noLink: true,
+      });
+    }
+    return;
+  }
+  if (checkingForUpdates) {
+    if (manual) {
+      await showMessageBox({
+        type: 'info',
+        title: '检查更新',
+        message: '正在检查更新，请稍候…',
+        buttons: ['知道了'],
+        noLink: true,
+      });
+    }
+    return;
+  }
+  checkingForUpdates = true;
+  manualUpdateCheck = manual;
+  try {
+    await autoUpdater.checkForUpdates();
+  } catch (error) {
+    console.error('[updater] check failed', error);
+    if (manualUpdateCheck) {
+      manualUpdateCheck = false;
+      await showManualUpdate('检查更新失败', String(error?.message || error));
+    }
+  } finally {
+    checkingForUpdates = false;
+  }
+}
 
 async function createWindow() {
   const dataDir = path.join(app.getPath('userData'), 'data');
@@ -64,10 +225,37 @@ app.whenReady().then(async () => {
       { role: 'editMenu' },
       { role: 'viewMenu' },
       { role: 'windowMenu' },
+      {
+        label: '帮助',
+        submenu: [
+          { label: '检查更新…', click: () => void checkForUpdates(true) },
+          { label: '打开 GitHub 仓库', click: () => void shell.openExternal('https://github.com/magician-zlh/tiku-workspace') },
+          {
+            label: '打开最新版本下载页',
+            click: () => void shell.openExternal(RELEASES_URL),
+          },
+          { type: 'separator' },
+          {
+            label: '关于 通用刷题',
+            click: () =>
+              void showMessageBox({
+                type: 'info',
+                title: '关于 通用刷题',
+                message: `通用刷题 ${app.getVersion()}`,
+                detail: '本地优先的通用题库刷题系统',
+                buttons: ['知道了'],
+                noLink: true,
+              }),
+          },
+        ],
+      },
     ]),
   );
   try {
     await createWindow();
+    setupAutoUpdater();
+    const timer = setTimeout(() => void checkForUpdates(false), 5000);
+    timer.unref?.();
   } catch (error) {
     console.error(error);
     const failure = new BrowserWindow({ width: 760, height: 460, title: '启动失败' });
