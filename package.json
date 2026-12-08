@@ -1,0 +1,104 @@
+{
+  "name": "tongyong-tiku",
+  "version": "0.1.0",
+  "description": "通用刷题：本地优先的多用户通用题库刷题系统，支持 Schema v2 导入、错题收藏、学习统计、模拟考试与备份恢复。",
+  "author": "magician-zlh",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/magician-zlh/tiku-workspace.git"
+  },
+  "homepage": "https://github.com/magician-zlh/tiku-workspace",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.mjs",
+  "scripts": {
+    "dev": "concurrently -k \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:web": "vite --host 127.0.0.1",
+    "dev:server": "node --watch server/index.mjs",
+    "build": "vite build",
+    "start:web": "NODE_ENV=production node server/index.mjs",
+    "dev:electron": "npm run build && electron .",
+    "build:mac": "bash scripts/package-mac.sh",
+    "build:app": "npm run build && electron-builder --mac --dir",
+    "build:win": "bash scripts/package-win.sh",
+    "build:win:app": "npm run build && electron-builder --win --x64"
+  },
+  "build": {
+    "appId": "com.local.tongyongtiku",
+    "productName": "通用刷题",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "server/**/*",
+      "templates/**/*",
+      "Schema-v2.md",
+      "electron/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "icon": "build/icon.icns",
+      "category": "public.app-category.education",
+      "target": [
+        "dmg"
+      ],
+      "identity": null
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signExecutable": false,
+      "artifactName": "${productName}-${version}-win-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "通用刷题",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "deleteAppDataOnUninstall": false,
+      "language": "2052"
+    }
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/multipart": "^10.1.9",
+    "@fastify/static": "^11.0.0",
+    "exceljs": "^4.4.0",
+    "fastify": "^5.12.8",
+    "jszip": "^3.10.2",
+    "katex": "^0.16.22",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/katex": "^0.16.7",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "concurrently": "^10.0.7",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}

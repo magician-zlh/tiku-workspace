@@ -1,0 +1,14 @@
+node_modules/
+dist/
+app-data/
+release/
+推广素材/
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+*.local
+coverage/
+.vscode/
+.idea/

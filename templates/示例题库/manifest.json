@@ -1,0 +1,24 @@
+{
+  "schema_version": "2.0",
+  "generated_at": "2026-11-28",
+  "banks": [
+    {
+      "bank_id": "demo",
+      "name": "示例题库",
+      "subject": "通用",
+      "module": "示例",
+      "prefix": "DM",
+      "file": "demo/bank.jsonl",
+      "materials": null,
+      "assets": "demo/assets",
+      "count": 2,
+      "source_total": 2,
+      "formats": [
+        "single",
+        "subjective"
+      ],
+      "description": "用于演示文件夹导入",
+      "enabled": true
+    }
+  ]
+}
