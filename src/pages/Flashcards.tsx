@@ -117,15 +117,15 @@ function DeckCreateModal({
         </>
       }
     >
-      <div className="fc-note-form">
+      <div className="fc-deck-form">
         {error ? <div className="fc-form-error">{error}</div> : null}
-        <label className="fc-form-field">
+        <label className="fc-form-field wide">
           <span className="fc-form-label">词书名称<em>*</em></span>
           <input value={name} onChange={(event) => setName(event.target.value)} placeholder="例如：CET-6 核心词" autoFocus />
         </label>
-        <label className="fc-form-field">
+        <label className="fc-form-field wide">
           <span className="fc-form-label">简介</span>
-          <textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="这本词书要背什么？" />
+          <textarea rows={2} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="这本词书要背什么？" />
         </label>
         <label className="fc-form-field">
           <span className="fc-form-label">标签<small>用逗号分隔</small></span>
@@ -502,7 +502,7 @@ export function Flashcards() {
     return (
       <div className="fc-study-shell">
         <div className="fc-study-top">
-          <button className="fc-study-exit" type="button" onClick={() => setView('deck')}>
+          <button className="ghost small fc-study-exit" type="button" onClick={() => setView('deck')}>
             <Icon name="chevronLeft" className="sm" />退出复习
           </button>
           <div className="fc-study-heading">
@@ -645,7 +645,7 @@ export function Flashcards() {
     const noteBackKey = primaryCardTemplate?.back[0]?.field || selectedTemplate?.fields.filter((field) => field.type !== 'image' && field.type !== 'audio')[1]?.key || 'back';
     return (
       <div className="fc-page fc-deck-page">
-        <button className="back-link" type="button" onClick={() => { setView('library'); void loadLibrary(); }}>
+        <button className="ghost small back-link" type="button" onClick={() => { setView('library'); void loadLibrary(); }}>
           <Icon name="chevronLeft" className="sm" />返回词书库
         </button>
         <div className="fc-deck-hero">
@@ -675,7 +675,7 @@ export function Flashcards() {
           <section className="fc-panel fc-notes-panel">
             <div className="fc-panel-head">
               <div><h2>笔记与卡片</h2><p>一条笔记可以生成多张不同问法的卡片。</p></div>
-              <button className="text-link" type="button" onClick={() => setNoteEditor({})}>添加笔记</button>
+              <button className="ghost small" type="button" onClick={() => setNoteEditor({})}>添加笔记</button>
             </div>
             <div className="fc-note-list">
               {notes.map((note, index) => (
@@ -1001,7 +1001,12 @@ export function Flashcards() {
                 <h2>卡片模板</h2>
                 <p>管理字段和卡片问法，或基于模板新建词书。</p>
               </div>
-              <button className="text-link" type="button" onClick={openTemplateManager}>管理模板</button>
+              <div className="fc-template-section-actions">
+                <a className="btn ghost small" href="/api/flashcards/template-pack" download title="下载通用词书模板包（含 3 套示例）">
+                  <Icon name="download" className="sm" />模板包
+                </a>
+                <button className="ghost small" type="button" onClick={openTemplateManager}>管理模板</button>
+              </div>
             </div>
             <div className="fc-template-strip">
               {templates.slice(0, 2).map((template) => (

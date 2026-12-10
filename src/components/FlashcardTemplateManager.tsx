@@ -38,7 +38,7 @@ export function FlashcardTemplateManager({
 
   return (
     <div className="fc-template-manager-page">
-      <button className="fc-template-manager-back" type="button" onClick={onBack}>
+      <button className="ghost small fc-template-manager-back" type="button" onClick={onBack}>
         <Icon name="chevronLeft" className="sm" />返回词书库
       </button>
       <div className="fc-template-manager-top">

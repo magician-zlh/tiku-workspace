@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 400">
+<rect width="560" height="400" fill="#fbf8f1"/>
+<path d="M80 300c100-10 160-60 200-130 30-55 70-90 150-100" fill="none" stroke="#8f3b2c" stroke-width="3" stroke-dasharray="8 9"/>
+<path d="M380 70h100v210H380z" fill="none" stroke="#8f3b2c" stroke-width="3"/>
+<path d="M380 280h100M430 70v210" stroke="#8f3b2c" stroke-width="1.5" opacity=".55"/>
+<circle cx="80" cy="300" r="8" fill="#8f3b2c"/>
+<circle cx="430" cy="175" r="6" fill="#8f3b2c"/>
+<text x="70" y="355" font-family="Songti SC, serif" font-size="22" fill="#5c5346">离开原来的位置</text>
+</svg>

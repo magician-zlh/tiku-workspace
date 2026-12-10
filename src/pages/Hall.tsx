@@ -272,7 +272,7 @@ export function Hall({
           <section className="today-plan-pane">
             <div className="today-head-main">
               <div className="plan-title">今日安排</div>
-              <button className="plan-settings-link" type="button" onClick={() => setPlanOpen(true)}>
+              <button className="ghost small plan-settings-link" type="button" onClick={() => setPlanOpen(true)}>
                 设置计划
               </button>
               <div className="plan-streak">

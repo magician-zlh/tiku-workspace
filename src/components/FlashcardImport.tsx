@@ -57,9 +57,13 @@ export function FlashcardImportModal({
       <div className="fc-import">
         <div className="fc-import-notes">
           <p><b>ZIP 词书包</b>：包含 manifest.json、decks.jsonl、templates.jsonl、notes.jsonl 和 assets/。导入前会完整校验，任何错误都不会写入数据。</p>
+          <p><b>模板包</b>：不知道该写什么？下载通用模板包，内含英语单词、概念问答、公式三套示例，按示例替换内容后再导入。</p>
           <p><b>CSV</b>：第一行是表头，第一列作为正面，其余列作为背面；可选 note_id、tags 列。CSV 每次创建新词书。</p>
           <p>重复导入同一词书包会按 pack_id / 外部 ID 更新笔记内容，保留已有 FSRS 学习进度。</p>
-          <a className="text-link" href="/api/flashcards/import-template.csv">下载 CSV 示例表头</a>
+          <div className="fc-import-links">
+            <a className="ghost small" href="/api/flashcards/template-pack" download>下载通用模板包（3 套示例）</a>
+            <a className="ghost small" href="/api/flashcards/import-template.csv" download>下载 CSV 示例表头</a>
+          </div>
         </div>
         <label className="fc-import-drop">
           <Icon name="upload" />

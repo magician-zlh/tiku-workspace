@@ -113,7 +113,7 @@ function detectAudio(part, buffer) {
   return null;
 }
 
-export function registerFlashcardRoutes(app, { db, requireUser, dataDir }) {
+export function registerFlashcardRoutes(app, { db, requireUser, dataDir, appRoot }) {
   const auth = requireUser(db);
   const flashcardAssetsRoot = path.join(dataDir, 'flashcard-assets');
 
@@ -609,6 +609,19 @@ export function registerFlashcardRoutes(app, { db, requireUser, dataDir }) {
     reply.header('Content-Type', 'text/csv; charset=utf-8');
     reply.header('Content-Disposition', 'attachment; filename="flashcard-import.csv"');
     return reply.send('\uFEFFnote_id,front,back,tags\n');
+  });
+
+  app.get('/api/flashcards/template-pack', { preHandler: auth }, async (request, reply) => {
+    const full = path.join(appRoot, 'templates', 'flashcards', '词书模板包.zip');
+    try {
+      const stat = await fsp.stat(full);
+      reply.header('Content-Type', 'application/zip');
+      reply.header('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent('词书模板包.zip')}`);
+      reply.header('Content-Length', String(stat.size));
+      return reply.send(fs.createReadStream(full));
+    } catch {
+      return fail(reply, 404, '词书模板包不存在');
+    }
   });
 
   app.post('/api/flashcards/decks/:id/assets', { preHandler: auth }, async (request, reply) => {

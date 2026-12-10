@@ -240,18 +240,20 @@ export function FlashcardTemplateEditor({
   return (
     <div className="fc-template-workbench">
       <div className="fc-template-top">
-        <div className="fc-template-top-copy">
-          <span className="kicker"><Icon name="layers" className="sm" />模板工作台</span>
-          <div className="fc-template-heading">
-            <h1>{deck?.name || template.name}</h1>
-            <span className="fc-template-name-pill">{name || '未命名模板'}</span>
-          </div>
-          <p>字段定义内容，卡片模板决定正反面的问法。</p>
-        </div>
-        <div className="fc-template-top-actions">
-          <button className="btn" type="button" onClick={onBack}>
+        <div className="fc-template-top-main">
+          <button className="ghost small" type="button" onClick={onBack}>
             <Icon name="chevronLeft" className="sm" />返回词书
           </button>
+          <div className="fc-template-top-copy">
+            <span className="kicker"><Icon name="layers" className="sm" />模板工作台</span>
+            <div className="fc-template-heading">
+              <h1>{deck?.name || template.name}</h1>
+              <span className="fc-template-name-pill">{name || '未命名模板'}</span>
+            </div>
+            <p>字段定义内容，卡片模板决定正反面的问法。</p>
+          </div>
+        </div>
+        <div className="fc-template-top-actions">
           <button className="btn primary" type="button" onClick={() => void save()} disabled={busy}>
             <Icon name="check" className="sm" />{busy ? '保存中…' : '保存模板'}
           </button>

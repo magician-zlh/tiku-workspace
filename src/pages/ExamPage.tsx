@@ -101,16 +101,16 @@ export function ExamPage({
 
   return (
     <section className="page exam-page">
-      <div className="page-head">
-        <div>
-          <h1>模拟考试</h1>
-          <p className="page-sub">跨题库自由组卷，按题库配比生成一套综合卷。</p>
-        </div>
-        <div className="head-actions">
-          <button className="ghost" onClick={onBack}>
+      <div className="page-head exam-page-head">
+        <div className="exam-head-main">
+          <button className="ghost small" onClick={onBack}>
             <Icon name="chevronLeft" className="sm" />
             返回题库大厅
           </button>
+          <div>
+            <h1>模拟考试</h1>
+            <p className="page-sub">跨题库自由组卷，按题库配比生成一套综合卷。</p>
+          </div>
         </div>
       </div>
 
@@ -130,8 +130,8 @@ export function ExamPage({
             <div className="exam-picker-head">
               <span className="setup-label">勾选题库</span>
               <div className="exam-picker-links">
-                <button type="button" className="exam-link" onClick={selectAll}>全选</button>
-                <button type="button" className="exam-link" onClick={clearAll}>清空</button>
+                <button type="button" className="ghost small exam-link" onClick={selectAll}>全选</button>
+                <button type="button" className="ghost small exam-link" onClick={clearAll}>清空</button>
               </div>
             </div>
             <div className="exam-pick-grid">

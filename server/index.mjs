@@ -241,13 +241,13 @@ export async function startServer(options = {}) {
     return { ok: true };
   });
 
+  const appRoot = path.join(__dirname, '..');
   registerBankRoutes(app, { db, requireUser, assetsDir });
   registerImportRoutes(app, { db, requireUser, dataDir, assetsDir });
   registerPracticeRoutes(app, { db, requireUser });
-  registerFlashcardRoutes(app, { db, requireUser, dataDir });
+  registerFlashcardRoutes(app, { db, requireUser, dataDir, appRoot });
   registerCountdownRoutes(app, { db, requireUser });
   registerBackupRoutes(app, { db, requireAdmin, dataDir });
-  const appRoot = path.join(__dirname, '..');
   registerTemplateRoutes(app, { appRoot, requireUser: requireUser(db) });
   registerExportRoutes(app, { db, requireUser, assetsDir, appRoot });
 

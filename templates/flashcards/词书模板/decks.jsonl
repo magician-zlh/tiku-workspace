@@ -1,0 +1,3 @@
+{"id":"demo-en-word","name":"英语单词示例","description":"用英语单词卡模板建的示例词书，替换成自己的单词即可","template_id":"tpl-en-word","settings":{"new_per_day":20,"max_reviews_per_day":200,"desired_retention":0.9,"maximum_interval_days":365,"order":"sequence"},"tags":["英语","模板示例"]}
+{"id":"demo-concept","name":"概念问答示例","description":"用概念问答卡模板建的示例词书，适合术语、定义和要点辨析","template_id":"tpl-concept","settings":{"new_per_day":20,"max_reviews_per_day":200,"desired_retention":0.9,"maximum_interval_days":365,"order":"sequence"},"tags":["概念","模板示例"]}
+{"id":"demo-formula","name":"公式示例","description":"用公式卡模板建的示例词书，支持 LaTeX 公式渲染","template_id":"tpl-formula","settings":{"new_per_day":20,"max_reviews_per_day":200,"desired_retention":0.9,"maximum_interval_days":365,"order":"sequence"},"tags":["公式","模板示例"]}

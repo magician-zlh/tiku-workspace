@@ -247,8 +247,8 @@ export function CurrentBank({
             <p>章节推进与最近练习</p>
           </div>
           <div className="bank-study-actions">
-            <button className="bank-panel-link" onClick={() => onOpenSetup('sequence')}>按章节练习</button>
-            <button className="bank-panel-link" onClick={onOpenStats}>统计</button>
+            <button className="ghost small bank-panel-link" onClick={() => onOpenSetup('sequence')}>按章节练习</button>
+            <button className="ghost small bank-panel-link" onClick={onOpenStats}>统计</button>
           </div>
         </div>
 

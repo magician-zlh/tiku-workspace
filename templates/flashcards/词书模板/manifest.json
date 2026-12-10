@@ -1,0 +1,18 @@
+{
+  "schema_version": "flashcard-v1",
+  "pack_id": "flashcard-template-pack-v1",
+  "name": "通用词书模板包",
+  "description": "英语单词、概念问答、公式三套模板及示例，修改后可直接导入",
+  "created_at": "2026-12-10T00:00:00.000Z",
+  "files": {
+    "decks": "decks.jsonl",
+    "templates": "templates.jsonl",
+    "notes": "notes.jsonl",
+    "assets": "assets"
+  },
+  "counts": {
+    "decks": 3,
+    "templates": 3,
+    "notes": 6
+  }
+}
