@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDatabase } from './db.mjs';
 import { registerBankRoutes } from './routes-banks.mjs';
-import { cleanupOrphanAssetDirs, purgeDeletedBanks } from './cleanup.mjs';
+import { cleanupOrphanAssetDirs, cleanupOrphanFlashcardAssetDirs, purgeDeletedBanks } from './cleanup.mjs';
 import { registerImportRoutes } from './routes-import.mjs';
 import { registerPracticeRoutes } from './routes-practice.mjs';
 import { registerCountdownRoutes } from './routes-countdowns.mjs';
@@ -16,6 +16,7 @@ import { registerBackupRoutes } from './routes-backup.mjs';
 import { startBackupSchedule } from './backup.mjs';
 import { registerTemplateRoutes } from './routes-templates.mjs';
 import { registerExportRoutes } from './routes-export.mjs';
+import { registerFlashcardRoutes } from './routes-flashcards.mjs';
 import { MAX_IMPORT_FILES } from './importer.mjs';
 import {
   createSession,
@@ -113,13 +114,17 @@ export async function startServer(options = {}) {
   const host = options.host || DEFAULT_HOST;
   const port = options.port === undefined ? DEFAULT_PORT : options.port;
   const { db, assetsDir, backupsDir } = openDatabase(dataDir);
+  const flashcardAssetsDir = path.join(dataDir, 'flashcard-assets');
   fs.mkdirSync(assetsDir, { recursive: true });
   fs.mkdirSync(backupsDir, { recursive: true });
+  fs.mkdirSync(flashcardAssetsDir, { recursive: true });
   try {
     const purged = await purgeDeletedBanks({ db, assetsDir });
     if (purged) console.log(`[tiku] purged ${purged} previously deleted banks`);
     const orphaned = await cleanupOrphanAssetDirs({ db, assetsDir });
     if (orphaned) console.log(`[tiku] removed ${orphaned} orphan asset directories`);
+    const orphanedFlashcards = await cleanupOrphanFlashcardAssetDirs({ db, flashcardAssetsDir });
+    if (orphanedFlashcards) console.log(`[tiku] removed ${orphanedFlashcards} orphan flashcard asset directories`);
   } catch (error) {
     console.error('[tiku] failed to clean deleted bank data:', error);
   }
@@ -239,6 +244,7 @@ export async function startServer(options = {}) {
   registerBankRoutes(app, { db, requireUser, assetsDir });
   registerImportRoutes(app, { db, requireUser, dataDir, assetsDir });
   registerPracticeRoutes(app, { db, requireUser });
+  registerFlashcardRoutes(app, { db, requireUser, dataDir });
   registerCountdownRoutes(app, { db, requireUser });
   registerBackupRoutes(app, { db, requireAdmin, dataDir });
   const appRoot = path.join(__dirname, '..');

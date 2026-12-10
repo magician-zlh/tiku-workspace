@@ -12,3 +12,6 @@ release/
 coverage/
 .vscode/
 .idea/
+
+# 本地测试词书包
+闪卡测试词书-*.zip

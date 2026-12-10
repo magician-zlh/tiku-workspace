@@ -254,32 +254,32 @@ export function CurrentBank({
 
         <div className="bank-study-top">
           <section className="bank-study-chapters">
-            <div className="bank-study-subhead bank-study-chapter-head">
+            <div className="bank-study-subhead bank-study-chapter-head bank-study-chapter-line">
               <div className="bank-study-title">
                 <h3>章节进度</h3>
                 <span>按章节查看完成情况</span>
               </div>
+              {chapters.length ? (
+                <div className="bank-chapter-list bank-chapter-list-inline">
+                  {chapters.map((chapter) => (
+                    <div className="bank-chapter-row" key={chapter.chapter}>
+                      <span className="bank-chapter-name" title={chapter.chapter}>{chapter.chapter}</span>
+                      <div className="bank-chapter-bar">
+                        <i style={{ width: `${chapter.completion}%` }} />
+                      </div>
+                      <span className="bank-chapter-count">{chapter.done}/{chapter.total}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="hint">题库中还没有章节数据。</p>
+              )}
               {suggestion ? (
                 <button className="ghost small bank-study-go" onClick={() => onOpenSetup('sequence')}>
                   去练习
                 </button>
               ) : null}
             </div>
-            {chapters.length ? (
-              <div className="bank-chapter-list">
-                {chapters.map((chapter) => (
-                  <div className="bank-chapter-row" key={chapter.chapter}>
-                    <span className="bank-chapter-name" title={chapter.chapter}>{chapter.chapter}</span>
-                    <div className="bank-chapter-bar">
-                      <i style={{ width: `${chapter.completion}%` }} />
-                    </div>
-                    <span className="bank-chapter-count">{chapter.done}/{chapter.total}</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="hint">题库中还没有章节数据。</p>
-            )}
           </section>
 
           <aside className="bank-study-suggestion">

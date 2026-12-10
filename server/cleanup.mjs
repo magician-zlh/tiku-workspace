@@ -124,3 +124,27 @@ export async function cleanupOrphanAssetDirs({ db, assetsDir }) {
   }
   return removed;
 }
+
+export async function cleanupOrphanFlashcardAssetDirs({ db, flashcardAssetsDir }) {
+  const entries = await fsp.readdir(flashcardAssetsDir, { withFileTypes: true }).catch(() => []);
+  let removed = 0;
+  for (const userEntry of entries) {
+    if (!userEntry.isDirectory()) continue;
+    const user = db.prepare('SELECT id FROM users WHERE id = ?').get(userEntry.name);
+    if (!user) {
+      await fsp.rm(path.join(flashcardAssetsDir, userEntry.name), { recursive: true, force: true }).catch(() => undefined);
+      removed += 1;
+      continue;
+    }
+    const deckEntries = await fsp.readdir(path.join(flashcardAssetsDir, userEntry.name), { withFileTypes: true }).catch(() => []);
+    for (const deckEntry of deckEntries) {
+      if (!deckEntry.isDirectory()) continue;
+      const deck = db.prepare('SELECT id FROM flashcard_decks WHERE id = ? AND user_id = ?').get(deckEntry.name, userEntry.name);
+      if (!deck) {
+        await fsp.rm(path.join(flashcardAssetsDir, userEntry.name, deckEntry.name), { recursive: true, force: true }).catch(() => undefined);
+        removed += 1;
+      }
+    }
+  }
+  return removed;
+}

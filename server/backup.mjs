@@ -76,9 +76,12 @@ export async function createBackup({ dataDir, db, reason = 'manual' }) {
   const dbData = await fsp.readFile(dbFile);
   zip.file('app.db', dbData);
   await addFolder(zip, path.join(dataDir, 'assets'), 'assets');
+  await addFolder(zip, path.join(dataDir, 'flashcard-assets'), 'flashcard-assets');
   const users = Number(db.prepare('SELECT COUNT(*) AS count FROM users').get().count);
   const banks = Number(db.prepare('SELECT COUNT(*) AS count FROM banks WHERE deleted_at IS NULL').get().count);
   const questions = Number(db.prepare('SELECT COUNT(*) AS count FROM questions').get().count);
+  const flashcardDecks = Number(db.prepare('SELECT COUNT(*) AS count FROM flashcard_decks').get().count);
+  const flashcardCards = Number(db.prepare('SELECT COUNT(*) AS count FROM flashcard_cards').get().count);
   zip.file(
     'backup-meta.json',
     JSON.stringify(
@@ -89,6 +92,8 @@ export async function createBackup({ dataDir, db, reason = 'manual' }) {
         users,
         banks,
         questions,
+        flashcardDecks,
+        flashcardCards,
         schema: 'tiku-backup-v1',
       },
       null,
@@ -114,6 +119,8 @@ export async function createBackup({ dataDir, db, reason = 'manual' }) {
     users,
     banks,
     questions,
+    flashcardDecks,
+    flashcardCards,
   };
 }
 
@@ -139,21 +146,21 @@ function tableColumns(connection, table) {
     .map((row) => String(row.name));
 }
 
-async function extractBackupAssets(zip, target) {
+async function extractBackupAssets(zip, target, prefix = 'assets/') {
   const root = path.resolve(target);
   await fsp.mkdir(root, { recursive: true });
   let count = 0;
   for (const entry of Object.values(zip.files)) {
     if (entry.dir) continue;
     const name = String(entry.name || '').replace(/\\/g, '/');
-    if (!name.startsWith('assets/')) continue;
-    const relative = name.slice('assets/'.length);
+    if (!name.startsWith(prefix)) continue;
+    const relative = name.slice(prefix.length);
     const parts = relative.split('/').filter(Boolean);
     if (!parts.length || parts.some((part) => part === '.' || part === '..')) {
-      throw new Error('备份中的图片资源路径不合法');
+      throw new Error('备份中的资源路径不合法');
     }
     const destination = path.resolve(root, ...parts);
-    if (!destination.startsWith(`${root}${path.sep}`)) throw new Error('备份中的图片资源路径不合法');
+    if (!destination.startsWith(`${root}${path.sep}`)) throw new Error('备份中的资源路径不合法');
     await fsp.mkdir(path.dirname(destination), { recursive: true });
     await fsp.writeFile(destination, await entry.async('nodebuffer'));
     count += 1;
@@ -161,9 +168,9 @@ async function extractBackupAssets(zip, target) {
   return count;
 }
 
-async function replaceAssetsDirectory(dataDir, source) {
-  const target = path.join(dataDir, 'assets');
-  const retired = path.join(dataDir, `assets-restore-old-${crypto.randomUUID()}`);
+async function replaceBackupFolder(dataDir, folder, source) {
+  const target = path.join(dataDir, folder);
+  const retired = path.join(dataDir, `${folder}-restore-old-${crypto.randomUUID()}`);
   let moved = false;
   try {
     await fsp.rename(target, retired);
@@ -197,6 +204,7 @@ export async function restoreBackup({ dataDir, db, name }) {
   const tempRoot = path.join(dataDir, `restore-${crypto.randomUUID()}`);
   const backupDbPath = path.join(tempRoot, 'app.db');
   const tempAssets = path.join(tempRoot, 'assets');
+  const tempFlashcardAssets = path.join(tempRoot, 'flashcard-assets');
   let backupDb = null;
   try {
     await fsp.mkdir(tempRoot, { recursive: true });
@@ -205,8 +213,11 @@ export async function restoreBackup({ dataDir, db, name }) {
 
     const currentTables = listTables(db).filter((table) => table !== 'sessions');
     const backupTables = new Set(listTables(backupDb));
-    for (const table of currentTables) {
-      if (!backupTables.has(table)) throw new Error('备份数据库结构与当前版本不一致');
+    if (!backupTables.has('users') || !backupTables.has('banks') || !backupTables.has('questions')) {
+      throw new Error('备份数据库结构与当前版本不一致');
+    }
+    const tablesToRestore = currentTables.filter((table) => backupTables.has(table));
+    for (const table of tablesToRestore) {
       const currentColumns = tableColumns(db, table);
       const backupColumns = tableColumns(backupDb, table);
       if (currentColumns.join('\u0000') !== backupColumns.join('\u0000')) {
@@ -215,7 +226,7 @@ export async function restoreBackup({ dataDir, db, name }) {
     }
 
     const assetRows = backupDb.prepare('SELECT path FROM assets').all();
-    const extractedCount = await extractBackupAssets(zip, tempAssets);
+    const extractedCount = await extractBackupAssets(zip, tempAssets, 'assets/');
     if (assetRows.length && !extractedCount) throw new Error('备份中缺少题库图片资源');
     const assetsRoot = path.resolve(tempAssets);
     for (const row of assetRows) {
@@ -229,6 +240,26 @@ export async function restoreBackup({ dataDir, db, name }) {
       }
     }
 
+    const hasFlashcardAssets = backupTables.has('flashcard_assets');
+    const flashcardAssetRows = hasFlashcardAssets
+      ? backupDb.prepare('SELECT path FROM flashcard_assets').all()
+      : [];
+    if (hasFlashcardAssets) {
+      const extractedFlashcards = await extractBackupAssets(zip, tempFlashcardAssets, 'flashcard-assets/');
+      if (flashcardAssetRows.length && !extractedFlashcards) throw new Error('备份中缺少闪卡资源');
+      const flashcardRoot = path.resolve(tempFlashcardAssets);
+      for (const row of flashcardAssetRows) {
+        const relative = String(row.path || '').replace(/\\/g, '/');
+        const full = path.resolve(flashcardRoot, relative);
+        if (!full.startsWith(`${flashcardRoot}${path.sep}`)) throw new Error('备份中的闪卡资源路径不合法');
+        try {
+          await fsp.access(full);
+        } catch {
+          throw new Error('备份中的闪卡资源不完整');
+        }
+      }
+    }
+
     const safety = await createBackup({ dataDir, db, reason: 'manual' });
     backupDb.close();
     backupDb = null;
@@ -238,10 +269,10 @@ export async function restoreBackup({ dataDir, db, name }) {
     try {
       db.exec('BEGIN IMMEDIATE');
       try {
-        for (const table of currentTables) {
+        for (const table of tablesToRestore) {
           db.exec(`DELETE FROM main.${quoteIdentifier(table)};`);
         }
-        for (const table of currentTables) {
+        for (const table of tablesToRestore) {
           db.exec(
             `INSERT INTO main.${quoteIdentifier(table)} SELECT * FROM restore_src.${quoteIdentifier(table)};`,
           );
@@ -264,7 +295,8 @@ export async function restoreBackup({ dataDir, db, name }) {
       db.exec('PRAGMA foreign_keys = ON;');
     }
 
-    await replaceAssetsDirectory(dataDir, tempAssets);
+    await replaceBackupFolder(dataDir, 'assets', tempAssets);
+    if (hasFlashcardAssets) await replaceBackupFolder(dataDir, 'flashcard-assets', tempFlashcardAssets);
     return { safetyBackup: safety.name };
   } finally {
     if (backupDb) {

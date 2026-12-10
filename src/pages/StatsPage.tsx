@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import type { HeatmapDay, Stats } from '../api';
+import { useEffect, useMemo, useState } from 'react';
+import { flashcardApi, type FlashcardGlobalStats, type HeatmapDay, type Stats } from '../api';
 import { Icon } from '../Icon';
 import { ErrorBar } from '../components/ErrorBar';
 
@@ -23,18 +23,23 @@ export function StatsPage({
   stats,
   onCheckin,
   onOpenBank,
-  onOpenWrong,
-  onOpenFavorites,
 }: {
   stats: Stats | null;
   onCheckin: () => Promise<void>;
   onOpenBank: (id: string) => void;
-  onOpenWrong: () => void;
-  onOpenFavorites: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [hover, setHover] = useState<{ date: string; day?: HeatmapDay; x: number; y: number } | null>(null);
+  const [flashcardStats, setFlashcardStats] = useState<FlashcardGlobalStats | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    flashcardApi.globalStats()
+      .then((result) => { if (alive) setFlashcardStats(result.stats); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
 
   const heat = useMemo(() => {
     const today = new Date();
@@ -80,10 +85,6 @@ export function StatsPage({
   }
 
   if (!stats) return <div className="empty-panel">正在统计学习数据…</div>;
-
-  const goalProgress = stats.today.goal
-    ? Math.min(100, Math.round((stats.today.answered / stats.today.goal) * 100))
-    : 0;
 
   return (
     <section className="page stats-page">
@@ -134,7 +135,26 @@ export function StatsPage({
             </div>
           </div>
 
-          <div className="stats-panel">
+          <div className="stats-overview-grid">
+          {flashcardStats ? (
+            <div className="stats-panel fc-stats-panel">
+              <div className="panel-head">
+                <div>
+                  <h2>闪卡复习</h2>
+                  <p>按 FSRS 间隔重复统计，已掌握指稳定度 ≥ 21 天。</p>
+                </div>
+                <span className="badge">{flashcardStats.deckCount} 本词书</span>
+              </div>
+              <div className="fc-stats-inline">
+                <div><span>今日到期</span><strong>{flashcardStats.dueTotal}</strong><small>{flashcardStats.dueReviews} 复习 · {flashcardStats.newAvailable} 新卡</small></div>
+                <div><span>今日已复习</span><strong>{flashcardStats.todayReviewed}</strong><small>最近 7 天保持率 {flashcardStats.retention7d}%</small></div>
+                <div><span>已掌握</span><strong>{flashcardStats.mastered}</strong><small>共 {flashcardStats.totalCards} 张卡片</small></div>
+                <div><span>连续复习</span><strong>{flashcardStats.streak} 天</strong><small>{flashcardStats.noteCount} 条笔记</small></div>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="stats-panel heat-panel">
             <div className="panel-head">
               <div>
                 <h2>学习热力图</h2>
@@ -182,6 +202,7 @@ export function StatsPage({
               <p className="hint heat-start-hint">热力图从首次使用日开始累积，最多展示 365 天。</p>
             ) : null}
           </div>
+          </div>
 
           <div className="stats-panel">
             <div className="panel-head">
@@ -219,45 +240,6 @@ export function StatsPage({
           </div>
         </div>
 
-        <aside className="stats-side">
-          <div className="today-card">
-            <div className="today-ring" style={{ ['--progress' as string]: `${goalProgress * 3.6}deg` }}>
-              <div>
-                <strong>{stats.today.answered}</strong>
-                <span>/ {stats.today.goal} 题</span>
-              </div>
-            </div>
-            <h3>今日目标</h3>
-            <p>
-              {stats.today.checkedIn
-                ? `已打卡 · ${stats.today.source === 'manual' ? '手动' : '自动'}记录`
-                : stats.today.answered >= stats.today.goal
-                  ? '目标已完成，正在等待打卡记录'
-                  : '完成目标后可自动打卡，也可以手动打卡'}
-            </p>
-            {stats.today.checkedIn ? (
-              <div className="today-badge">
-                <Icon name="checkCircle" className="sm" />
-                今日已打卡
-              </div>
-            ) : (
-              <button className="ghost" onClick={() => void checkin()} disabled={busy}>
-                手动打卡
-              </button>
-            )}
-          </div>
-          <div className="stats-side-card">
-            <h3>需要关注</h3>
-            <button onClick={onOpenWrong} disabled={!stats.totals.wrong}>
-              <span><Icon name="xCircle" className="sm" />错题</span>
-              <strong>{stats.totals.wrong}</strong>
-            </button>
-            <button onClick={onOpenFavorites} disabled={!stats.totals.favorites}>
-              <span><Icon name="star" className="sm" />收藏</span>
-              <strong>{stats.totals.favorites}</strong>
-            </button>
-          </div>
-        </aside>
       </div>
 
       {hover ? (

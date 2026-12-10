@@ -592,7 +592,7 @@ export type BackupStatus = {
 
 export const backupApi = {
   list: () => request<BackupStatus>('/api/backups'),
-  create: () => request<{ backup: BackupItem & { users: number; banks: number; questions: number } }>('/api/backups', {
+  create: () => request<{ backup: BackupItem & { users: number; banks: number; questions: number; flashcardDecks?: number; flashcardCards?: number } }>('/api/backups', {
     method: 'POST',
   }),
   remove: (name: string) =>
@@ -653,4 +653,260 @@ export const countdownApi = {
       body: JSON.stringify(payload),
     }),
   remove: (id: string) => request<{ ok: true }>(`/api/countdowns/${id}`, { method: 'DELETE' }),
+};
+
+export type FlashcardFieldType = 'text' | 'longtext' | 'image' | 'audio' | 'formula' | 'number' | 'date';
+
+export type FlashcardField = {
+  key: string;
+  label: string;
+  type: FlashcardFieldType;
+  required?: boolean;
+  help?: string;
+  default?: string | number | null;
+};
+
+export type FlashcardFieldRef = {
+  field: string;
+  display?: 'text' | 'audio' | 'image' | 'formula';
+  prefix?: string;
+  suffix?: string;
+  separator?: string;
+};
+
+export type FlashcardCardTemplate = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  front: FlashcardFieldRef[];
+  back: FlashcardFieldRef[];
+};
+
+export type FlashcardTemplate = {
+  id: string;
+  name: string;
+  fields: FlashcardField[];
+  cardTemplates: FlashcardCardTemplate[];
+  externalId: string;
+  createdAt: string;
+  updatedAt: string;
+  deckCount?: number;
+};
+
+export type FlashcardDeckSettings = {
+  newPerDay: number;
+  maxReviewsPerDay: number;
+  desiredRetention: number;
+  maximumIntervalDays: number;
+  newOrder: 'sequence' | 'random';
+};
+
+export type FlashcardDeckStats = {
+  dueReviews: number;
+  newAvailable: number;
+  dueTotal: number;
+  newTotal: number;
+  totalCards: number;
+  mastered: number;
+  todayReviewed: number;
+  noteCount: number;
+  settings: FlashcardDeckSettings;
+  retention7d: number;
+};
+
+export type FlashcardDeck = {
+  id: string;
+  name: string;
+  description: string;
+  templateId: string;
+  settings: FlashcardDeckSettings;
+  tags: string[];
+  sourcePackId: string | null;
+  externalId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  stats: FlashcardDeckStats | null;
+};
+
+export type FlashcardNote = {
+  id: string;
+  deckId: string;
+  externalId: string;
+  fields: Record<string, string | number | null>;
+  tags: string[];
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+  cardCount?: number;
+  nextDue?: string | null;
+};
+
+export type FlashcardCard = {
+  id: string;
+  noteId: string;
+  deckId: string;
+  cardTemplateId: string;
+  noteExternalId: string;
+  fields: Record<string, string | number | null>;
+  tags: string[];
+  templateName: string;
+  front: FlashcardFieldRef[];
+  back: FlashcardFieldRef[];
+  state: number;
+  due: string | null;
+  stability: number;
+  difficulty: number;
+  reps: number;
+  lapses: number;
+  suspended: boolean;
+};
+
+export type FlashcardSession = {
+  deck: FlashcardDeck;
+  session: {
+    deckId: string;
+    position: number;
+    total: number;
+    queue: { index: number; status: 'done' | 'current' | 'pending' }[];
+    startedAt: string;
+    updatedAt: string;
+    counts: { again: number; hard: number; good: number; easy: number };
+  };
+  currentCard: FlashcardCard | null;
+};
+
+export type FlashcardSummary = {
+  deckCount: number;
+  dueReviews: number;
+  newAvailable: number;
+  dueTotal: number;
+  mastered: number;
+  totalCards: number;
+  todayReviewed: number;
+  retention7d: number;
+};
+
+export type FlashcardGlobalStats = FlashcardSummary & {
+  noteCount: number;
+  streak: number;
+  ratingCounts: { again: number; hard: number; good: number; easy: number };
+};
+
+export type FlashcardReviewResult = {
+  completed: boolean;
+  summary: {
+    total: number;
+    remembered: number;
+    percent: number;
+    counts: { again: number; hard: number; good: number; easy: number };
+    durationSeconds: number;
+  } | null;
+  session: FlashcardSession | null;
+};
+
+export const flashcardApi = {
+  templates: () => request<{ templates: FlashcardTemplate[] }>('/api/flashcards/templates'),
+  createTemplate: (payload: Partial<FlashcardTemplate>) =>
+    request<{ template: FlashcardTemplate }>('/api/flashcards/templates', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getTemplate: (id: string) =>
+    request<{ template: FlashcardTemplate }>(`/api/flashcards/templates/${id}`),
+  updateTemplate: (id: string, payload: Partial<FlashcardTemplate>) =>
+    request<{ template: FlashcardTemplate }>(`/api/flashcards/templates/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  removeTemplate: (id: string) =>
+    request<{ ok: true }>(`/api/flashcards/templates/${id}`, { method: 'DELETE' }),
+  decks: () =>
+    request<{ decks: FlashcardDeck[]; summary: FlashcardSummary; upcoming: { date: string; label: string; count: number; isToday: boolean }[] }>(
+      '/api/flashcards/decks',
+    ),
+  createDeck: (payload: {
+    name: string;
+    description?: string;
+    templateId?: string;
+    template?: Partial<FlashcardTemplate>;
+    settings?: Partial<FlashcardDeckSettings>;
+    tags?: string[];
+  }) =>
+    request<{ deck: FlashcardDeck; template: FlashcardTemplate }>('/api/flashcards/decks', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getDeck: (id: string) =>
+    request<{
+      deck: FlashcardDeck;
+      template: FlashcardTemplate;
+      notes: FlashcardNote[];
+      upcoming: { date: string; label: string; count: number; isToday: boolean }[];
+      recent: { date: string; label: string; count: number; retention: number }[];
+      sessionActive: boolean;
+    }>(`/api/flashcards/decks/${id}`),
+  updateDeck: (
+    id: string,
+    payload: Partial<Pick<FlashcardDeck, 'name' | 'description' | 'settings' | 'tags'>>,
+  ) =>
+    request<{ deck: FlashcardDeck; template: FlashcardTemplate }>(`/api/flashcards/decks/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  removeDeck: (id: string) => request<{ ok: true }>(`/api/flashcards/decks/${id}`, { method: 'DELETE' }),
+  notes: (deckId: string, limit = 200, offset = 0) =>
+    request<{ notes: FlashcardNote[] }>(
+      `/api/flashcards/decks/${deckId}/notes?limit=${limit}&offset=${offset}`,
+    ),
+  createNote: (deckId: string, payload: { fields: Record<string, string | number | null>; tags?: string[]; externalId?: string }) =>
+    request<{ note: FlashcardNote; deck: { deck: FlashcardDeck; template: FlashcardTemplate } }>(
+      `/api/flashcards/decks/${deckId}/notes`,
+      { method: 'POST', body: JSON.stringify(payload) },
+    ),
+  updateNote: (id: string, payload: { fields: Record<string, string | number | null>; tags?: string[] }) =>
+    request<{ note: FlashcardNote }>(`/api/flashcards/notes/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  removeNote: (id: string) => request<{ ok: true }>(`/api/flashcards/notes/${id}`, { method: 'DELETE' }),
+  stats: (deckId: string) => request<{ stats: FlashcardDeckStats }>(`/api/flashcards/decks/${deckId}/stats`),
+  globalStats: () => request<{ stats: FlashcardGlobalStats }>('/api/flashcards/stats'),
+  currentSession: (deckId: string) =>
+    request<{ session: FlashcardSession | null }>(`/api/flashcards/decks/${deckId}/session`),
+  startSession: (deckId: string) =>
+    request<{ empty: boolean; session: FlashcardSession | null }>(`/api/flashcards/decks/${deckId}/session`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  resetSession: (deckId: string) =>
+    request<{ ok: true }>(`/api/flashcards/decks/${deckId}/session`, { method: 'DELETE' }),
+  review: (deckId: string, payload: { cardId: string; rating: 1 | 2 | 3 | 4; durationMs?: number }) =>
+    request<FlashcardReviewResult>(`/api/flashcards/decks/${deckId}/review`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  undo: (deckId: string) =>
+    request<{ session: FlashcardSession }>(`/api/flashcards/decks/${deckId}/undo`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  uploadAssets: (deckId: string, files: File[]) => {
+    const form = new FormData();
+    for (const file of files) form.append('files', file);
+    return request<{ assets: { filename: string; mime: string; size: number; url: string }[] }>(
+      `/api/flashcards/decks/${deckId}/assets`,
+      { method: 'POST', body: form },
+    );
+  },
+  importFile: (file: File, name?: string) => {
+    const form = new FormData();
+    form.append('file', file);
+    if (name) form.append('name', name);
+    return request<{ ok: true; summary: { decks: number; notes: number; cards: number; updatedDecks: number } }>(
+      '/api/flashcards/import',
+      { method: 'POST', body: form },
+    );
+  },
+  exportDeck: (deckId: string, includeProgress = false) =>
+    requestBlob(`/api/flashcards/decks/${deckId}/export?includeProgress=${includeProgress ? '1' : '0'}`),
 };

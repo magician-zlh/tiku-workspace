@@ -39,6 +39,7 @@ import { ExamPage, type ExamSelection } from './pages/ExamPage';
 import { Quiz } from './pages/Quiz';
 import { ReviewList } from './pages/ReviewList';
 import { StatsPage } from './pages/StatsPage';
+import { Flashcards } from './pages/Flashcards';
 
 type Screen = 'loading' | 'setup' | 'login' | 'app';
 
@@ -294,6 +295,7 @@ type PageKey =
   | 'setup'
   | 'exam'
   | 'quiz'
+  | 'flashcards'
   | 'wrong'
   | 'favorites'
   | 'stats'
@@ -308,6 +310,7 @@ const PAGE_TITLES: Record<PageKey, string> = {
   setup: '练习设置',
   exam: '模拟考试',
   quiz: '答题',
+  flashcards: '闪卡背诵',
   wrong: '错题本',
   favorites: '收藏夹',
   stats: '学习统计',
@@ -395,6 +398,7 @@ function AppShell({ user, onLogout }: { user: User; onLogout: () => Promise<void
     () => window.matchMedia('(prefers-color-scheme: dark)').matches,
   );
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [flashcardsKey, setFlashcardsKey] = useState(0);
 
   useEffect(() => {
     void refreshAll();
@@ -753,6 +757,7 @@ function AppShell({ user, onLogout }: { user: User; onLogout: () => Promise<void
         { key: 'hall', label: '题库大厅', icon: 'hall' },
         { key: 'bank', label: '当前题库', icon: 'book' },
         { key: 'setup', label: '开始练习', icon: 'play' },
+        { key: 'flashcards', label: '闪卡背诵', icon: 'cards' },
         { key: 'exam', label: '模拟考试', icon: 'timer' },
       ],
     },
@@ -868,6 +873,7 @@ function AppShell({ user, onLogout }: { user: User; onLogout: () => Promise<void
                         if (item.key === 'bank') openCurrentBank();
                         else {
                           if (item.key === 'setup') setSetupTab('sequence');
+                          if (item.key === 'flashcards' && page === 'flashcards') setFlashcardsKey((value) => value + 1);
                           navigate(item.key);
                         }
                       }}
@@ -954,6 +960,7 @@ function AppShell({ user, onLogout }: { user: User; onLogout: () => Promise<void
               dailyPlan={settings.dailyPlan || []}
               onSavePlan={(plan) => saveSettings({ dailyPlan: plan })}
               onStartPlan={startPlanQuiz}
+              onRefresh={refreshAll}
             />
           ) : null}
           {page === 'bank' ? (
@@ -1038,6 +1045,7 @@ function AppShell({ user, onLogout }: { user: User; onLogout: () => Promise<void
               onRefresh={refreshAll}
             />
           ) : null}
+          {page === 'flashcards' ? <Flashcards key={flashcardsKey} /> : null}
           {page === 'wrong' ? <ReviewList kind="wrong" onStart={startReview} /> : null}
           {page === 'favorites' ? <ReviewList kind="favorites" onStart={startReview} /> : null}
           {page === 'stats' ? (
@@ -1045,8 +1053,6 @@ function AppShell({ user, onLogout }: { user: User; onLogout: () => Promise<void
               stats={stats}
               onCheckin={manualCheckin}
               onOpenBank={openBank}
-              onOpenWrong={() => setPage('wrong')}
-              onOpenFavorites={() => setPage('favorites')}
             />
           ) : null}
           {page === 'manage' ? (

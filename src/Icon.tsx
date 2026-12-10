@@ -129,6 +129,12 @@ const PATHS: Record<string, ReactNode> = {
       <circle cx="12" cy="12" r="1" />
     </>
   ),
+  thumbUp: (
+    <>
+      <path d="M7 10v10H4.5A1.5 1.5 0 0 1 3 18.5v-7A1.5 1.5 0 0 1 4.5 10H7Z" />
+      <path d="M7 10l4.1-6.1a1 1 0 0 1 1.7.2l.4 1.2a4 4 0 0 1-.6 3.7H17a2 2 0 0 1 2 2.4l-1.1 6A2 2 0 0 1 15.9 20H7" />
+    </>
+  ),
   checkCircle: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -172,6 +178,36 @@ const PATHS: Record<string, ReactNode> = {
     </>
   ),
   moon: <path d="M20.5 14.2A8.7 8.7 0 0 1 9.8 3.5 8.7 8.7 0 1 0 20.5 14.2Z" />,
+  cards: (
+    <>
+      <rect x="4" y="5" width="13" height="16" rx="2" />
+      <path d="M8 3h10a2 2 0 0 1 2 2v13M8 9h5M8 13h5" />
+    </>
+  ),
+  volume: (
+    <>
+      <path d="M5 10v4h4l5 4V6l-5 4H5Z" />
+      <path d="M17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11" />
+    </>
+  ),
+  flip: (
+    <>
+      <path d="M4 8h13l-3-3M20 16H7l3 3" />
+      <path d="M17 8a6 6 0 0 1 2 5M7 16a6 6 0 0 1-2-5" />
+    </>
+  ),
+  undo: (
+    <>
+      <path d="m9 5-5 5 5 5" />
+      <path d="M4 10h9a6 6 0 0 1 0 12h-2" />
+    </>
+  ),
+  tag: (
+    <>
+      <path d="M3.5 12.5V5A1.5 1.5 0 0 1 5 3.5h7.5L21 12l-8.5 8.5-9-8Z" />
+      <circle cx="8" cy="8" r="1.2" />
+    </>
+  ),
 };
 
 export function Icon({ name, className = '' }: { name: string; className?: string }) {

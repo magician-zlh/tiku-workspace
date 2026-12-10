@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Bank, DailyPlanTask, ExamCountdown, QuizSessionData, Stats } from '../api';
 import { Icon } from '../Icon';
 import { ErrorBar } from '../components/ErrorBar';
+import { BankForm } from '../components/BankForm';
+import { ImportDialog } from '../components/ImportDialog';
+import { notifyInfo } from '../notify';
 import { Modal } from '../components/Modal';
 import { PlanSettings } from '../components/PlanSettings';
 import {
@@ -39,6 +42,7 @@ export function Hall({
   dailyPlan,
   onSavePlan,
   onStartPlan,
+  onRefresh,
 }: {
   banks: Bank[];
   stats: Stats | null;
@@ -57,9 +61,17 @@ export function Hall({
   dailyPlan: DailyPlanTask[];
   onSavePlan: (plan: DailyPlanTask[]) => Promise<void>;
   onStartPlan: (tasks: DailyPlanTask[]) => Promise<void>;
+  onRefresh: () => Promise<void>;
 }) {
   const [checkinBusy, setCheckinBusy] = useState(false);
   const [checkinError, setCheckinError] = useState('');
+  const [justChecked, setJustChecked] = useState(false);
+  const [bankSearch, setBankSearch] = useState('');
+  const [bankFilter, setBankFilter] = useState('all');
+  const [bankPickerOpen, setBankPickerOpen] = useState(false);
+  const [bankFormOpen, setBankFormOpen] = useState(false);
+  const [bankImportOpen, setBankImportOpen] = useState(false);
+  const bankPickerRef = useRef<HTMLDivElement | null>(null);
   const [countdownOpen, setCountdownOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
   const [planBusy, setPlanBusy] = useState(false);
@@ -94,6 +106,33 @@ export function Hall({
   const completion = totalQuestions
     ? Math.min(100, Math.round(((stats?.totals.done || 0) / totalQuestions) * 100))
     : 0;
+
+  const effectiveBankFilter = bankFilter !== 'all' && banks.some((bank) => bank.id === bankFilter) ? bankFilter : 'all';
+  const bankFilterLabel = effectiveBankFilter === 'all'
+    ? `全部题库（${banks.length}）`
+    : banks.find((bank) => bank.id === effectiveBankFilter)?.name || `全部题库（${banks.length}）`;
+  const filteredBanks = banks.filter((bank) => {
+    if (effectiveBankFilter !== 'all' && bank.id !== effectiveBankFilter) return false;
+    const keyword = bankSearch.trim().toLowerCase();
+    if (!keyword) return true;
+    return `${bank.name} ${bank.subject} ${bank.module} ${bank.description}`.toLowerCase().includes(keyword);
+  });
+
+  useEffect(() => {
+    if (!bankPickerOpen) return;
+    function onPointerDown(event: PointerEvent) {
+      if (!bankPickerRef.current?.contains(event.target as Node)) setBankPickerOpen(false);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setBankPickerOpen(false);
+    }
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [bankPickerOpen]);
 
   const planRows = dailyPlan.flatMap((task) => {
     const bank = banks.find((item) => item.id === task.bankId);
@@ -161,6 +200,8 @@ export function Hall({
     setCheckinError('');
     try {
       await onCheckin();
+      setJustChecked(true);
+      window.setTimeout(() => setJustChecked(false), 1100);
     } catch (nextError) {
       setCheckinError(nextError instanceof Error ? nextError.message : '打卡失败');
     } finally {
@@ -179,10 +220,6 @@ export function Hall({
           <button className="ghost" onClick={onManage}>
             <Icon name="sliders" className="sm" />
             管理题库
-          </button>
-          <button className="primary" onClick={onManage}>
-            <Icon name="plus" className="sm" />
-            新建题库
           </button>
         </div>
       </div>
@@ -231,94 +268,95 @@ export function Hall({
             </div>
           </div>
         </div>
-        <div className="stat-card plan-card">
-          <div className="plan-head">
-            <div className="plan-head-main">
+        <div className="stat-card today-card">
+          <section className="today-plan-pane">
+            <div className="today-head-main">
               <div className="plan-title">今日安排</div>
               <button className="plan-settings-link" type="button" onClick={() => setPlanOpen(true)}>
                 设置计划
               </button>
+              <div className="plan-streak">
+                {stats?.streak ? `连续 ${stats.streak} 天` : '今日未打卡'}
+              </div>
             </div>
-            <div className="plan-streak">
-              {stats?.streak ? `连续 ${stats.streak} 天` : '今日未打卡'}
-            </div>
-          </div>
-          {planRows.length ? (
-            <div className="plan-list">
-              {planRows.map((row) => (
-                <div className="plan-row" key={row.bank.id}>
-                  <div className="plan-row-head">
-                    <div className="plan-name" title={row.bank.name}>{row.bank.name}</div>
-                    <div className="plan-count">{row.done}/{row.target} 题</div>
+
+            {planRows.length ? (
+              <div className="today-plan-list">
+                {planRows.map((row) => (
+                  <div className="today-task" key={row.bank.id}>
+                    <div className="today-task-head">
+                      <div className="today-task-name" title={row.bank.name}>{row.bank.name}</div>
+                      <div className="today-task-count">{row.done}/{row.target} 题</div>
+                    </div>
+                    <div className="plan-bar">
+                      <i style={{ width: `${row.percent}%` }} />
+                    </div>
                   </div>
-                  <div className="plan-bar">
-                    <i style={{ width: `${row.percent}%` }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="plan-empty">
-              {dailyPlan.length ? '计划中的题库已被移除' : '还没有设置每日任务'}
-            </div>
-          )}
-          <div className="plan-actions">
-            <button
-              className="primary plan-start"
-              onClick={() => void startPlan()}
-              disabled={!planRemaining || planBusy}
-              title={planAllDone ? '今日计划已完成' : '按今日剩余任务开始练习'}
-            >
-              <Icon name={planAllDone ? 'checkCircle' : 'play'} className="sm" />
-              {planBusy ? '正在准备…' : planAllDone ? '今日已完成' : '按计划开始'}
-            </button>
-            {checkedIn ? (
-              <span className="plan-action-btn checked" title="今日已打卡">
-                <Icon name="checkCircle" className="sm" />
-              </span>
+                ))}
+              </div>
             ) : (
+              <div className="plan-empty">
+                {dailyPlan.length ? '计划中的题库已被移除' : '还没有设置每日任务'}
+              </div>
+            )}
+
+            <div className="plan-actions today-actions">
               <button
-                className="plan-action-btn plan-checkin"
+                className="primary plan-start"
+                onClick={() => void startPlan()}
+                disabled={!planRemaining || planBusy}
+                title={planAllDone ? '今日计划已完成' : '按今日剩余任务开始练习'}
+              >
+                <Icon name={planAllDone ? 'checkCircle' : 'play'} className="sm" />
+                {planBusy ? '正在准备…' : planAllDone ? '今日已完成' : '按计划开始'}
+              </button>
+              <button
+                className={`plan-checkin-badge ${checkedIn ? 'checked' : ''} ${justChecked ? 'just-checked' : ''}`.trim()}
                 type="button"
                 onClick={() => void checkin()}
-                disabled={checkinBusy}
-                title="手动打卡"
+                disabled={checkedIn || checkinBusy}
+                title={checkedIn ? '今日已打卡，明天再来' : '手动打卡'}
+                aria-label={checkedIn ? '今日已打卡' : '打卡'}
               >
-                <Icon name="target" className="sm" />
-                {checkinBusy ? '打卡中…' : '打卡'}
+                <span className="plan-checkin-ring" aria-hidden="true" />
+                <span className="plan-checkin-core">
+                  <Icon name="thumbUp" className="plan-checkin-icon" />
+                  <span className="plan-checkin-label">{checkinBusy ? '打卡中' : checkedIn ? '已打卡' : '打卡'}</span>
+                  {checkedIn ? <span className="plan-checkin-sub">明天再来</span> : null}
+                </span>
               </button>
+            </div>
+          </section>
+
+          <button
+            type="button"
+            className={`today-countdown-pane ${nearestCountdown ? '' : 'empty'}`.trim()}
+            style={nearestCountdown ? { ['--countdown-accent' as string]: nearestCountdown.color } : undefined}
+            onClick={() => (nearestCountdown ? setCountdownOpen(true) : onOpenCountdownSettings())}
+            title={nearestCountdown?.note || (nearestCountdown ? '查看全部考试倒计时' : '去系统设置添加考试倒计时')}
+          >
+            <span className="today-countdown-label">考试倒计时</span>
+            {nearestCountdown ? (
+              <>
+                <strong>{countdownValueText(nearestCountdown, countdownIncludeExamDay)}</strong>
+                <span className="today-countdown-meta">{nearestCountdown.name} · {formatCountdownDate(nearestCountdown.examDate)}</span>
+                <span className="today-countdown-link">
+                  {upcomingCountdowns.length > 1 ? `查看全部 ${upcomingCountdowns.length} 场` : '查看详情'}
+                  <Icon name="chevronRight" className="sm" />
+                </span>
+              </>
+            ) : (
+              <>
+                <strong>{countdowns.length ? '暂无安排' : '未设置'}</strong>
+                <span className="today-countdown-meta">{countdowns.length ? '所有考试均已结束' : '添加考试日期，开始倒计时'}</span>
+                <span className="today-countdown-link">
+                  去系统设置
+                  <Icon name="chevronRight" className="sm" />
+                </span>
+              </>
             )}
-          </div>
+          </button>
         </div>
-        <button
-          type="button"
-          className={`stat-card countdown-stat ${nearestCountdown ? '' : 'empty'}`}
-          style={nearestCountdown ? { ['--countdown-accent' as string]: nearestCountdown.color } : undefined}
-          onClick={() => (nearestCountdown ? setCountdownOpen(true) : onOpenCountdownSettings())}
-          title={nearestCountdown?.note || (nearestCountdown ? '查看全部考试倒计时' : '去系统设置添加考试倒计时')}
-        >
-          <span>考试倒计时</span>
-          {nearestCountdown ? (
-            <>
-              <strong>{countdownValueText(nearestCountdown, countdownIncludeExamDay)}</strong>
-              <small className="countdown-name">{nearestCountdown.name}</small>
-              <small className="countdown-date">{formatCountdownDate(nearestCountdown.examDate)}</small>
-              <span className="countdown-more">
-                {upcomingCountdowns.length > 1 ? `查看全部 ${upcomingCountdowns.length} 场` : '查看详情'}
-                <Icon name="chevronRight" className="sm" />
-              </span>
-            </>
-          ) : (
-            <>
-              <strong>{countdowns.length ? '暂无安排' : '未设置'}</strong>
-              <small>{countdowns.length ? '所有考试均已结束' : '添加考试日期，开始倒计时'}</small>
-              <span className="countdown-more">
-                去系统设置
-                <Icon name="chevronRight" className="sm" />
-              </span>
-            </>
-          )}
-        </button>
       </div>
 
       {savedSession ? (
@@ -380,11 +418,82 @@ export function Hall({
         </button>
       </div>
 
+      <div className="bank-library-head">
+        <div className="bank-library-title">
+          <h2>我的题库</h2>
+          <p>选择题库开始练习，也可以直接导入或新建题库。</p>
+        </div>
+        <div className="bank-library-tools">
+          <label className="bank-search">
+            <Icon name="search" className="sm" />
+            <input
+              value={bankSearch}
+              onChange={(event) => setBankSearch(event.target.value)}
+              placeholder="搜索题库"
+              aria-label="搜索题库"
+            />
+            {bankSearch ? (
+              <button className="bank-search-clear" type="button" onClick={() => setBankSearch('')} aria-label="清除搜索">
+                <Icon name="close" className="sm" />
+              </button>
+            ) : null}
+          </label>
+          <div className={`bank-picker-wrap ${bankPickerOpen ? 'open' : ''}`.trim()} ref={bankPickerRef}>
+            <button
+              className={`bank-picker ${bankPickerOpen ? 'open' : ''}`.trim()}
+              type="button"
+              aria-haspopup="listbox"
+              aria-expanded={bankPickerOpen}
+              onClick={() => setBankPickerOpen((value) => !value)}
+            >
+              <Icon name="book" className="sm" />
+              <span>{bankFilterLabel}</span>
+              <Icon name="chevronRight" className="sm bank-picker-chevron" />
+            </button>
+            {bankPickerOpen ? (
+              <div className="bank-picker-menu" role="listbox" aria-label="选择题库">
+                <button
+                  className={effectiveBankFilter === 'all' ? 'selected' : ''}
+                  type="button"
+                  role="option"
+                  aria-selected={effectiveBankFilter === 'all'}
+                  onClick={() => { setBankFilter('all'); setBankPickerOpen(false); }}
+                >
+                  <span>全部题库</span>
+                  <small>{banks.length} 个</small>
+                  {effectiveBankFilter === 'all' ? <Icon name="check" className="sm" /> : null}
+                </button>
+                {banks.map((bank) => (
+                  <button
+                    key={bank.id}
+                    className={effectiveBankFilter === bank.id ? 'selected' : ''}
+                    type="button"
+                    role="option"
+                    aria-selected={effectiveBankFilter === bank.id}
+                    onClick={() => { setBankFilter(bank.id); setBankPickerOpen(false); }}
+                  >
+                    <span>{bank.name}</span>
+                    {effectiveBankFilter === bank.id ? <Icon name="check" className="sm" /> : null}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          <button className="ghost bank-tool-btn" type="button" onClick={() => setBankImportOpen(true)}>
+            <Icon name="upload" className="sm" />导入题库
+          </button>
+          <button className="primary bank-tool-btn" type="button" onClick={() => setBankFormOpen(true)}>
+            <Icon name="plus" className="sm" />新建题库
+          </button>
+        </div>
+      </div>
+
       {loading ? (
         <div className="empty-panel">正在读取题库…</div>
       ) : banks.length ? (
+        filteredBanks.length ? (
         <div className="bank-grid">
-          {banks.map((bank) => {
+          {filteredBanks.map((bank) => {
             const bankStat = stats?.bankProgress.find((item) => item.bankId === bank.id);
             const percent = bank.questionCount
               ? Math.round(((bankStat?.doneCount || 0) / bank.questionCount) * 100)
@@ -461,6 +570,14 @@ export function Hall({
             );
           })}
         </div>
+        ) : (
+          <div className="empty-panel bank-filter-empty">
+            <div className="empty-icon"><Icon name="search" /></div>
+            <h2>没有匹配的题库</h2>
+            <p>调整搜索关键词，或切换题库筛选。</p>
+            <button className="ghost" type="button" onClick={() => { setBankSearch(''); setBankFilter('all'); }}>清除筛选</button>
+          </div>
+        )
       ) : (
         <div className="empty-panel">
           <div className="empty-icon">
@@ -473,6 +590,36 @@ export function Hall({
           </button>
         </div>
       )}
+
+      {bankFormOpen ? (
+        <BankForm
+          bank={null}
+          onClose={() => setBankFormOpen(false)}
+          onSaved={async (saved) => {
+            setBankFormOpen(false);
+            await onRefresh();
+            onOpenBank(saved.id);
+          }}
+        />
+      ) : null}
+
+      {bankImportOpen ? (
+        <ImportDialog
+          bank={null}
+          onClose={() => setBankImportOpen(false)}
+          onDone={async (result) => {
+            setBankImportOpen(false);
+            notifyInfo(
+              result.createdBanks
+                ? `已导入 ${result.createdBanks} 个题库、${result.imported} 题${result.duplicates ? `，跳过 ${result.duplicates} 道重复题` : ''}。`
+                : `已追加 ${result.appended} 题${result.duplicates ? `，跳过 ${result.duplicates} 道重复题` : ''}。`,
+              '导入完成',
+              'success',
+            );
+            await onRefresh();
+          }}
+        />
+      ) : null}
 
       {planOpen ? (
         <PlanSettings

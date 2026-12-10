@@ -181,17 +181,6 @@ export function Manage({
       <div className="notice-bar">
         支持文件夹、ZIP、JSONL / JSON、Excel / CSV 导入；同名题库自动追加，重复题目跳过，图片随题库一起入库。
       </div>
-      </div>
-
-      {notice ? (
-        <div className="success-bar">
-          <span>{notice}</span>
-          <button type="button" className="notice-close" onClick={() => setNotice('')} aria-label="关闭提示">
-            <Icon name="close" className="sm" />
-          </button>
-        </div>
-      ) : null}
-      <ErrorBar message={error} onClose={() => setError('')} />
 
       {banks.length ? (
         <div className="manage-batch-bar">
@@ -220,7 +209,19 @@ export function Manage({
           </div>
         </div>
       ) : null}
+      </div>
 
+      {notice ? (
+        <div className="success-bar">
+          <span>{notice}</span>
+          <button type="button" className="notice-close" onClick={() => setNotice('')} aria-label="关闭提示">
+            <Icon name="close" className="sm" />
+          </button>
+        </div>
+      ) : null}
+      <ErrorBar message={error} onClose={() => setError('')} />
+
+      <div className="manage-scroll">
       {banks.length ? (
         <div className="manage-list">
           {banks.map((bank, index) => (
@@ -306,6 +307,7 @@ export function Manage({
           </button>
         </div>
       )}
+      </div>
 
       {form ? (
         <BankForm

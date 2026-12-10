@@ -4,6 +4,119 @@ import path from 'node:path';
 
 const MIGRATIONS = [
   {
+    version: 9,
+    sql: `
+      CREATE TABLE IF NOT EXISTS flashcard_templates (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        fields_json TEXT NOT NULL DEFAULT '[]',
+        card_templates_json TEXT NOT NULL DEFAULT '[]',
+        external_id TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_flashcard_templates_user ON flashcard_templates(user_id);
+
+      CREATE TABLE IF NOT EXISTS flashcard_decks (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        template_id TEXT NOT NULL REFERENCES flashcard_templates(id),
+        name TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        settings_json TEXT NOT NULL DEFAULT '{}',
+        tags_json TEXT NOT NULL DEFAULT '[]',
+        source_pack_id TEXT,
+        external_id TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE(user_id, name)
+      );
+      CREATE INDEX IF NOT EXISTS idx_flashcard_decks_user ON flashcard_decks(user_id);
+
+      CREATE TABLE IF NOT EXISTS flashcard_notes (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        deck_id TEXT NOT NULL REFERENCES flashcard_decks(id) ON DELETE CASCADE,
+        external_id TEXT NOT NULL,
+        fields_json TEXT NOT NULL DEFAULT '{}',
+        tags_json TEXT NOT NULL DEFAULT '[]',
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE(deck_id, external_id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_flashcard_notes_deck ON flashcard_notes(deck_id, sort_order);
+
+      CREATE TABLE IF NOT EXISTS flashcard_cards (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        deck_id TEXT NOT NULL REFERENCES flashcard_decks(id) ON DELETE CASCADE,
+        note_id TEXT NOT NULL REFERENCES flashcard_notes(id) ON DELETE CASCADE,
+        card_template_id TEXT NOT NULL,
+        state INTEGER NOT NULL DEFAULT 0,
+        due TEXT,
+        stability REAL NOT NULL DEFAULT 0,
+        difficulty REAL NOT NULL DEFAULT 0,
+        elapsed_days INTEGER NOT NULL DEFAULT 0,
+        scheduled_days INTEGER NOT NULL DEFAULT 0,
+        reps INTEGER NOT NULL DEFAULT 0,
+        lapses INTEGER NOT NULL DEFAULT 0,
+        learning_steps INTEGER NOT NULL DEFAULT 0,
+        last_review TEXT,
+        introduced_at TEXT,
+        suspended INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE(note_id, card_template_id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_flashcard_cards_queue
+        ON flashcard_cards(user_id, deck_id, suspended, due);
+      CREATE INDEX IF NOT EXISTS idx_flashcard_cards_note ON flashcard_cards(note_id);
+      CREATE INDEX IF NOT EXISTS idx_flashcard_cards_deck ON flashcard_cards(deck_id);
+
+      CREATE TABLE IF NOT EXISTS flashcard_reviews (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        deck_id TEXT NOT NULL REFERENCES flashcard_decks(id) ON DELETE CASCADE,
+        card_id TEXT NOT NULL REFERENCES flashcard_cards(id) ON DELETE CASCADE,
+        rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 4),
+        reviewed_at TEXT NOT NULL,
+        elapsed_days INTEGER NOT NULL DEFAULT 0,
+        scheduled_days INTEGER NOT NULL DEFAULT 0,
+        review_duration_ms INTEGER,
+        was_new INTEGER NOT NULL DEFAULT 0,
+        payload_json TEXT NOT NULL DEFAULT '{}'
+      );
+      CREATE INDEX IF NOT EXISTS idx_flashcard_reviews_user_date ON flashcard_reviews(user_id, reviewed_at);
+      CREATE INDEX IF NOT EXISTS idx_flashcard_reviews_deck_date ON flashcard_reviews(deck_id, reviewed_at);
+
+      CREATE TABLE IF NOT EXISTS flashcard_assets (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        deck_id TEXT NOT NULL REFERENCES flashcard_decks(id) ON DELETE CASCADE,
+        filename TEXT NOT NULL,
+        mime TEXT NOT NULL,
+        path TEXT NOT NULL,
+        size INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        UNIQUE(deck_id, filename)
+      );
+      CREATE INDEX IF NOT EXISTS idx_flashcard_assets_deck ON flashcard_assets(deck_id);
+
+      CREATE TABLE IF NOT EXISTS flashcard_sessions (
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        deck_id TEXT NOT NULL REFERENCES flashcard_decks(id) ON DELETE CASCADE,
+        queue_json TEXT NOT NULL,
+        position INTEGER NOT NULL DEFAULT 0,
+        ratings_json TEXT NOT NULL DEFAULT '[]',
+        started_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, deck_id)
+      );
+    `,
+  },
+  {
     version: 8,
     sql: `
       CREATE TABLE IF NOT EXISTS exam_countdowns (

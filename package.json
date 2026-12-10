@@ -25,7 +25,8 @@
     "build:win:app": "npm run build && electron-builder --win --x64",
     "release:mac": "PUBLISH=always bash scripts/package-mac.sh",
     "release:win": "PUBLISH=always bash scripts/package-win.sh",
-    "release": "npm run release:mac && npm run release:win"
+    "release": "npm run release:mac && npm run release:win",
+    "build:app:local": "npm run build && electron-builder --mac --dir -c.electronDist=node_modules/electron/dist"
   },
   "build": {
     "appId": "com.local.tongyongtiku",
@@ -101,7 +102,8 @@
     "jszip": "^3.10.2",
     "katex": "^0.16.22",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "ts-fsrs": "^6.0.1"
   },
   "devDependencies": {
     "@types/katex": "^0.16.7",
