@@ -10049,6 +10049,13 @@ html[data-theme="dark"] .bank-card-accuracy b {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 11px;
 }
+.fc-card-edit-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 10px;
+  line-height: 1.5;
+}
 .fc-deck-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

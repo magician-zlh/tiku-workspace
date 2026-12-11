@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { flashcardApi } from '../api';
-import type { FlashcardDeck, FlashcardField, FlashcardNote, FlashcardTemplate } from '../api';
+import type { FlashcardCard, FlashcardDeck, FlashcardField, FlashcardNote, FlashcardTemplate } from '../api';
 import { Icon } from '../Icon';
 import { Modal } from './Modal';
 import { RichText } from './RichText';
@@ -25,12 +25,14 @@ export function FlashcardNoteForm({
   deck,
   template,
   note,
+  card,
   onClose,
   onSaved,
 }: {
   deck: FlashcardDeck;
   template: FlashcardTemplate;
   note?: FlashcardNote | null;
+  card?: FlashcardCard | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -40,8 +42,16 @@ export function FlashcardNoteForm({
   const [uploading, setUploading] = useState<string | null>(null);
   const [error, setError] = useState('');
 
-  const title = note ? '编辑笔记' : '添加笔记';
+  const isCardMode = Boolean(card);
+  const title = isCardMode ? '编辑卡片' : note ? '编辑笔记' : '添加笔记';
   const fieldTypes = useMemo(() => new Map(template.fields.map((field) => [field.key, field])), [template.fields]);
+  const visibleFields = useMemo(() => {
+    if (!card) return template.fields;
+    const keys = [...new Set([...card.front, ...card.back].map((ref) => ref.field))];
+    return keys
+      .map((key) => template.fields.find((field) => field.key === key))
+      .filter((field): field is FlashcardField => Boolean(field));
+  }, [card, template.fields]);
 
   function setValue(key: string, value: string | number | null) {
     setValues((current) => ({ ...current, [key]: value }));
@@ -85,21 +95,24 @@ export function FlashcardNoteForm({
   return (
     <Modal
       title={title}
-      subtitle={deck.name}
+      subtitle={card ? `${deck.name} · ${card.templateName}` : deck.name}
       wide
       onClose={onClose}
       footer={
         <>
           <button className="ghost" type="button" onClick={onClose} disabled={busy}>取消</button>
           <button className="primary" type="button" onClick={() => void save()} disabled={busy || Boolean(uploading)}>
-            {busy ? '保存中…' : '保存笔记'}
+            {busy ? '保存中…' : isCardMode ? '保存卡片' : '保存笔记'}
           </button>
         </>
       }
     >
       <div className="fc-note-form">
         {error ? <div className="fc-form-error">{error}</div> : null}
-        {template.fields.map((field) => {
+        {isCardMode ? (
+          <p className="fc-card-edit-hint">正在编辑这张卡片显示的内容；标签和其他字段可在词书详情中修改。</p>
+        ) : null}
+        {visibleFields.map((field) => {
           const value = values[field.key];
           const textValue = value == null ? '' : String(value);
           return (
@@ -161,36 +174,40 @@ export function FlashcardNoteForm({
             </label>
           );
         })}
-        <label className="fc-form-field wide">
-          <span className="fc-form-label">标签<small>用逗号分隔</small></span>
-          <input value={tags} onChange={(event) => setTags(event.target.value)} placeholder="例如：CET-6，动词" />
-        </label>
-        <div className="fc-note-preview">
-          <div className="fc-preview-label">内容预览</div>
-          {template.fields.map((field) => {
-            const value = values[field.key];
-            if (value == null || String(value).trim() === '') return null;
-            return (
-              <div className="fc-preview-row" key={field.key}>
-                <b>{field.label}</b>
-                <span>
-                  {field.type === 'formula' || field.type === 'longtext' ? (
-                    <RichText text={String(value)} />
-                  ) : field.type === 'image' ? (
-                    <img className="fc-preview-image" src={assetUrl(deck.id, String(value))} alt={field.label} />
-                  ) : field.type === 'audio' ? (
-                    <audio controls preload="none" src={assetUrl(deck.id, String(value))} />
-                  ) : (
-                    String(value)
-                  )}
-                </span>
-              </div>
-            );
-          })}
-          {!template.fields.some((field) => values[field.key] != null && String(values[field.key]).trim() !== '') ? (
-            <p className="fc-muted">填写字段后会在这里预览。</p>
-          ) : null}
-        </div>
+        {!isCardMode ? (
+          <label className="fc-form-field wide">
+            <span className="fc-form-label">标签<small>用逗号分隔</small></span>
+            <input value={tags} onChange={(event) => setTags(event.target.value)} placeholder="例如：CET-6，动词" />
+          </label>
+        ) : null}
+        {!isCardMode ? (
+          <div className="fc-note-preview">
+            <div className="fc-preview-label">内容预览</div>
+            {template.fields.map((field) => {
+              const value = values[field.key];
+              if (value == null || String(value).trim() === '') return null;
+              return (
+                <div className="fc-preview-row" key={field.key}>
+                  <b>{field.label}</b>
+                  <span>
+                    {field.type === 'formula' || field.type === 'longtext' ? (
+                      <RichText text={String(value)} />
+                    ) : field.type === 'image' ? (
+                      <img className="fc-preview-image" src={assetUrl(deck.id, String(value))} alt={field.label} />
+                    ) : field.type === 'audio' ? (
+                      <audio controls preload="none" src={assetUrl(deck.id, String(value))} />
+                    ) : (
+                      String(value)
+                    )}
+                  </span>
+                </div>
+              );
+            })}
+            {!template.fields.some((field) => values[field.key] != null && String(values[field.key]).trim() !== '') ? (
+              <p className="fc-muted">填写字段后会在这里预览。</p>
+            ) : null}
+          </div>
+        ) : null}
         {fieldTypes.size === 0 ? <p className="fc-muted">模板还没有字段，请先到模板工作台添加字段。</p> : null}
       </div>
     </Modal>

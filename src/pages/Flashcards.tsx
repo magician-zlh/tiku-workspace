@@ -533,7 +533,7 @@ export function Flashcards() {
                     <span className="fc-card-tag">{card.templateName}</span>
                     <span className="fc-card-meta-right">
                       <span>{card.noteExternalId}</span>
-                      <button className="fc-card-edit" type="button" onClick={(event) => { event.stopPropagation(); setStudyEditOpen(true); }} title="编辑这条笔记">
+                      <button className="fc-card-edit" type="button" onClick={(event) => { event.stopPropagation(); setStudyEditOpen(true); }} title="编辑这张卡片">
                         <Icon name="edit" className="sm" />编辑
                       </button>
                     </span>
@@ -548,7 +548,7 @@ export function Flashcards() {
                     <span className="fc-card-tag">背面 · {card.templateName}</span>
                     <span className="fc-card-meta-right">
                       <span>{card.noteExternalId}</span>
-                      <button className="fc-card-edit" type="button" onClick={(event) => { event.stopPropagation(); setStudyEditOpen(true); }} title="编辑这条笔记">
+                      <button className="fc-card-edit" type="button" onClick={(event) => { event.stopPropagation(); setStudyEditOpen(true); }} title="编辑这张卡片">
                         <Icon name="edit" className="sm" />编辑
                       </button>
                     </span>
@@ -587,6 +587,7 @@ export function Flashcards() {
             deck={selectedDeck}
             template={selectedTemplate}
             note={currentNote}
+            card={card}
             onClose={() => setStudyEditOpen(false)}
             onSaved={() => {
               setStudyEditOpen(false);
