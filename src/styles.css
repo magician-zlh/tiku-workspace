@@ -4484,14 +4484,22 @@ html[data-theme="dark"] .heat-cell.level-4 {
   margin-top: 7px;
 }
 .filter-grid label {
-  display: grid;
-  gap: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 .filter-grid label > span {
+  flex: 0 0 4.5em;
   color: var(--ink-3);
   font-size: calc(8.5px * var(--ui-scale, 1));
+  text-align: right;
+  white-space: nowrap;
 }
 .filter-grid select {
+  flex: 1;
+  width: auto;
+  min-width: 0;
   height: 33px;
   font-size: calc(9.5px * var(--ui-scale, 1));
 }
