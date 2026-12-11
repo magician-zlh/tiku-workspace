@@ -24,12 +24,24 @@ app.on('second-instance', () => {
   mainWindow.focus();
 });
 
-function cleanReleaseNotes(value) {
-  return String(value || '')
+function cleanReleaseNotes(value, limit = 480) {
+  const raw = Array.isArray(value)
+    ? value.map((item) => (typeof item === 'string' ? item : item?.note || '')).join('\n')
+    : String(value || '');
+  const text = raw
     .replace(/<[^>]+>/g, '')
     .replace(/\r/g, '')
-    .trim()
-    .slice(0, 1400);
+    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/^\s*\|?[\s:|-]+\|?\s*$/gm, '')
+    .replace(/^\s*\|.*\|\s*$/gm, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (text.length <= limit) return text;
+  return `${text.slice(0, limit).replace(/\s+\S*$/, '')}…`;
 }
 
 async function showMessageBox(options) {
@@ -62,17 +74,25 @@ function setupAutoUpdater() {
   autoUpdater.on('update-available', async (info) => {
     manualUpdateCheck = false;
     const notes = cleanReleaseNotes(info.releaseNotes);
-    const result = await showMessageBox({
-      type: 'info',
-      title: '发现新版本',
-      message: `发现新版本 ${info.version}`,
-      detail: [notes, '是否现在下载更新？'].filter(Boolean).join('\n\n'),
-      buttons: ['下载更新', '稍后'],
-      defaultId: 0,
-      cancelId: 1,
-      noLink: true,
-    });
-    if (result.response !== 0) return;
+    const detail = [notes, '完整更新说明请查看 GitHub Releases。', '是否现在下载更新？']
+      .filter(Boolean)
+      .join('\n\n');
+    let response = -1;
+    while (response !== 0 && response !== 2) {
+      const result = await showMessageBox({
+        type: 'info',
+        title: '发现新版本',
+        message: `发现新版本 ${info.version}`,
+        detail,
+        buttons: ['下载更新', '查看更新说明', '稍后'],
+        defaultId: 0,
+        cancelId: 2,
+        noLink: true,
+      });
+      response = result.response;
+      if (response === 1) await shell.openExternal(RELEASES_URL);
+    }
+    if (response !== 0) return;
     downloadingUpdate = true;
     try {
       await autoUpdater.downloadUpdate();
